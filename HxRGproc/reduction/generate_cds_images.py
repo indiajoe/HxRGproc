@@ -19,17 +19,17 @@ from .generate_slope_images import pack_traceback_to_errormsg, log_all_uncaught_
 from .instruments import SupportedReadOutSoftware_for_cds as READOUT_SOFTWARE
 
 try:
-    import ConfigParser
+    from ConfigParser import SafeConfigParser
     from functools32 import wraps, partial
 except ModuleNotFoundError:  # Python 3 environment
-    import configparser as ConfigParser
+    from configparser import ConfigParser as SafeConfigParser
     from functools import wraps, partial
 
 
 def calculate_cds_image(FirstImage,LastImage):
     """ Returns the LastImage-FirstImage data hdulist and header """
-    FirstImageArray = fits.getdata(FirstImage).astype(np.float)  
-    LastImageArray = fits.getdata(LastImage).astype(np.float)  
+    FirstImageArray = fits.getdata(FirstImage).astype(np.float32)
+    LastImageArray = fits.getdata(LastImage).astype(np.float32)
     CDSimage = LastImageArray - FirstImageArray
     header = fits.getheader(FirstImage)
     # Do reference pixel subtraction
