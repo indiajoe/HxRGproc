@@ -96,6 +96,28 @@ def fix_datacube_function_HPFLinux(DataCube):
 #### Functions specific to reduce SpecTANSPEC software data
 #####################################################################
 
+def fix_Bit10(dcube):
+    #Diff cube
+    diff_cube = np.diff(dcube.astype(float),axis=0)
+    #median slope
+    median_filtered_diff = diff_cube # ndimage.median_filter(diff_cube,size=3)
+    # Avergae slope
+    avg_slope = np.median(median_filtered_diff.astype(float),axis=0)
+    
+    #Estimate of the First frame
+    pedestal_frame = np.median([ndr.astype(float)-avg_slope*i for i,ndr in enumerate(dcube)],axis=0)
+
+    # Check wheter to flip the Bit 10 based on wheter it improves or not the difference form the prediction.
+    # Create a Bit 10 flipped frame.
+    for i,ndr in enumerate(dcube):
+        flipped_ndr = ndr ^ 0x400  #bit 10 -> 1024 so hex(1024) -> 0x400  # Using the ^ XOR operator to toggle the bit
+        Corrected_position_mask = np.abs(flipped_ndr.astype(float) - pedestal_frame + avg_slope*i) < np.abs(ndr.astype(float) - pedestal_frame + avg_slope*i)
+        print('Fixed 10Bit of {0} pixels in NDR {1}'.format(np.sum(Corrected_position_mask),i))
+        # Correct with the flipped values
+        dcube[i,Corrected_position_mask] = flipped_ndr[Corrected_position_mask]
+    return dcube
+
+
 def sort_filename_key_function_SpecTANSPEC(fname):
     """ Function which returns the key to sort SpecTANSPEC filename """
     return tuple(map(int,re.search('.*-(\d+?)\.Z\.(\d+?)\.fits',os.path.basename(fname)).group(1,2)))
@@ -114,6 +136,9 @@ def fix_header_function_SpecTANSPEC(header,fname=None):
 
 def fix_datacube_function_SpecTANSPEC(DataCube):
     """Fixes the zero readout rows in datacube"""
+    # fit the 10th Bit issue 3 times
+    for i in range(3):
+        DataCube = fix_Bit10(DataCube)
     DataCube = 65536-DataCube.astype(np.float32)
     return DataCube
 
