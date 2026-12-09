@@ -97,6 +97,7 @@ def fix_datacube_function_HPFLinux(DataCube):
 #####################################################################
 
 def fix_Bit10(dcube):
+    """ Function to fix the Bit 10 error based on the average slope """
     #Diff cube
     diff_cube = np.diff(dcube.astype(float),axis=0)
     #median slope
@@ -111,8 +112,8 @@ def fix_Bit10(dcube):
     # Create a Bit 10 flipped frame.
     for i,ndr in enumerate(dcube):
         flipped_ndr = ndr ^ 0x400  #bit 10 -> 1024 so hex(1024) -> 0x400  # Using the ^ XOR operator to toggle the bit
-        Corrected_position_mask = np.abs(flipped_ndr.astype(float) - pedestal_frame + avg_slope*i) < np.abs(ndr.astype(float) - pedestal_frame + avg_slope*i)
-        print('Fixed 10Bit of {0} pixels in NDR {1}'.format(np.sum(Corrected_position_mask),i))
+        Corrected_position_mask = np.abs(flipped_ndr.astype(float) - (pedestal_frame + avg_slope*i)) < np.abs(ndr.astype(float) - (pedestal_frame + avg_slope*i))
+        logging.info('Fixed 10Bit of {0} pixels in NDR {1}'.format(np.sum(Corrected_position_mask),i))
         # Correct with the flipped values
         dcube[i,Corrected_position_mask] = flipped_ndr[Corrected_position_mask]
     return dcube
