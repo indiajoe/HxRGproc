@@ -7,6 +7,7 @@ import numpy as np
 from astropy.time import Time, TimezoneInfo
 from astropy.io import fits
 from scipy.interpolate import interp1d
+from scipy import ndimage
 
 #####################################################################
 #### Functions specific to help reduce Windows Teledyne software data
@@ -101,7 +102,7 @@ def fix_Bit10(dcube):
     #Diff cube
     diff_cube = np.diff(dcube.astype(float),axis=0)
     #median slope
-    median_filtered_diff = diff_cube # ndimage.median_filter(diff_cube,size=3)
+    median_filtered_diff = ndimage.median_filter(diff_cube,size=3) #diff_cube  
     # Avergae slope
     avg_slope = np.median(median_filtered_diff.astype(float),axis=0)
     
