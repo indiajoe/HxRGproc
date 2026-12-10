@@ -106,16 +106,27 @@ def fix_Bit10(dcube):
     avg_slope = np.median(median_filtered_diff.astype(float),axis=0)
     
     #Estimate of the First frame
-    pedestal_frame = np.median([ndr.astype(float)-avg_slope*i for i,ndr in enumerate(dcube)],axis=0)
+    pedestal_frame = np.quantile([ndr.astype(float)-avg_slope*i for i,ndr in enumerate(dcube)], 0.5, method='higher',axis=0)
 
     # Check wheter to flip the Bit 10 based on wheter it improves or not the difference form the prediction.
     # Create a Bit 10 flipped frame.
     for i,ndr in enumerate(dcube):
+        predicted_array = (pedestal_frame + avg_slope*i)
+        ndr_minus_predicted_array = np.abs(ndr.astype(float) - predicted_array)
         flipped_ndr = ndr ^ 0x400  #bit 10 -> 1024 so hex(1024) -> 0x400  # Using the ^ XOR operator to toggle the bit
-        Corrected_position_mask = np.abs(flipped_ndr.astype(float) - (pedestal_frame + avg_slope*i)) < np.abs(ndr.astype(float) - (pedestal_frame + avg_slope*i))
-        logging.info('Fixed 10Bit of {0} pixels in NDR {1}'.format(np.sum(Corrected_position_mask),i))
+        Corrected_position_mask = np.abs(flipped_ndr.astype(float) - predicted_array) < ndr_minus_predicted_array
+        added_ndr = ndr + 1024  # Added 1024 to the pixel value
+        Corrected_position_mask_add = np.abs(added_ndr.astype(float) - predicted_array) < ndr_minus_predicted_array
+        sub_ndr = ndr - 1024  # Subtract 1024 to the pixel value
+        Corrected_position_mask_sub = np.abs(sub_ndr.astype(float) - predicted_array) < ndr_minus_predicted_array
+
+        logging.info('Fixed 10Bit by flipping {0} pixels, adding {1} , sub {2} pixels in NDR {3}'.format(np.sum(Corrected_position_mask),
+                                                                                                         np.sum(Corrected_position_mask_add),
+                                                                                                         np.sum(Corrected_position_mask_sub),i))
         # Correct with the flipped values
         dcube[i,Corrected_position_mask] = flipped_ndr[Corrected_position_mask]
+        dcube[i,Corrected_position_mask_add] = added_ndr[Corrected_position_mask_add]
+        dcube[i,Corrected_position_mask_sub] = sub_ndr[Corrected_position_mask_sub]
     return dcube
 
 
@@ -137,8 +148,8 @@ def fix_header_function_SpecTANSPEC(header,fname=None):
 
 def fix_datacube_function_SpecTANSPEC(DataCube):
     """Fixes the zero readout rows in datacube"""
-    # fit the 10th Bit issue 3 times
-    for i in range(3):
+    # fit the 10th Bit issue 6 times
+    for i in range(6):
         DataCube = fix_Bit10(DataCube)
     DataCube = 65536-DataCube.astype(np.float32)
     return DataCube
